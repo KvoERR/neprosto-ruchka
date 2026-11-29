@@ -248,9 +248,9 @@
     <section class="panel-section">
       <h2>Функции</h2>
       <div class="functions" id="functions">
-        <button class="function-btn" data-function="Линейка" data-price="10"><span class="name">Линейка</span><span class="plus">+10 ₽</span></button>
-        <button class="function-btn" data-function="Точилка" data-price="20"><span class="name">Точилка</span><span class="plus">+20 ₽</span></button>
-        <button class="function-btn" data-function="Ластик" data-price="20"><span class="name">Ластик</span><span class="plus">+20 ₽</span></button>
+        <button class="function-btn selected" data-function="Линейка" data-price="10"><span class="name">Линейка</span><span class="plus">+10 ₽</span></button>
+        <button class="function-btn selected" data-function="Точилка" data-price="20"><span class="name">Точилка</span><span class="plus">+20 ₽</span></button>
+        <button class="function-btn selected" data-function="Ластик" data-price="20"><span class="name">Ластик</span><span class="plus">+20 ₽</span></button>
       </div>
     </section>
 
@@ -288,7 +288,7 @@
       <h2>Ваш заказ</h2>
       <div class="summary" id="summary">Выберите корпус и цвет</div>
 
-      <form id="orderForm" action="https://formsubmit.co/b1a4afacffa8644daf3bd21b244214b6" method="POST">
+      <form id="orderForm" method="POST" onsubmit="return false;">
         <input type="hidden" name="_subject" value="Заказ с сайта — Непросто ручка">
         <input type="hidden" name="_template" value="table">
         <input type="hidden" name="_captcha" value="false">
@@ -378,10 +378,9 @@
   const viewerLabel = document.getElementById('viewerLabel');
   const loadingOverlay = document.getElementById('loadingOverlay');
 
-  const FORMSUBMIT_TOKEN = 'b1a4afacffa8644daf3bd21b244214b6';
-  const FORMSUBMIT_URL = 'https://formsubmit.co/ajax/' + FORMSUBMIT_TOKEN;
-  const FORMSUBMIT_FALLBACK = 'https://formsubmit.co/' + FORMSUBMIT_TOKEN;
-  orderForm.action = FORMSUBMIT_FALLBACK;
+  const WEB3FORMS_KEY = '31c9b8c3-7ea9-490b-84f1-562bc0617166';
+  const WEB3FORMS_URL = 'https://api.web3forms.com/submit';
+  orderForm.action = '#';
 
   // Инициализация цвета из кнопки, которая уже имеет class="selected"
   const initialColorBtn = document.querySelector('.color-btn.selected');
@@ -550,49 +549,32 @@
     document.getElementById('f-funcs').value = funcs;
     document.getElementById('f-total').value = total;
 
-    const body = new URLSearchParams();
-    body.set('_subject', 'Заказ с сайта: ' + selectedProduct.name + ', ' + total + ' ₽');
-    body.set('_template', 'table');
-    body.set('_captcha', 'false');
-    body.set('Корпус', selectedProduct.name);
-    body.set('Цвет', selectedColor);
-    body.set('Функции', funcs);
-    body.set('Итого', String(total));
-    body.set('Контакт', contact);
+    const payload = {
+      access_key: WEB3FORMS_KEY,
+      'Корпус': selectedProduct.name,
+      'Цвет': selectedColor,
+      'Функции': funcs,
+      'Итого': total + ' ₽',
+      'Контакт': contact,
+      'subject': 'Заказ с сайта: ' + selectedProduct.name + ', ' + total + ' ₽'
+    };
 
     orderBtn.classList.add('disabled');
     orderMessage.textContent = 'Отправляем заказ…';
     orderMessage.classList.add('ok');
 
     try {
-      let lastError = null;
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-          const res = await fetch(FORMSUBMIT_URL, {
-            method: 'POST',
-            headers: { 'Accept': 'application/json' },
-            body
-          });
-          let data = null;
-          try { data = await res.json(); } catch (_) { }
-          if (res.ok && !(data && String(data.success) === 'false')) {
-            orderMessage.textContent = 'Спасибо! Заказ принят — свяжемся по указанному контакту.';
-            orderMessage.className = 'order-message ok';
-            orderBtn.textContent = 'Заказ отправлен';
-            contactInput.value = '';
-            return;
-          }
-          lastError = new Error((data && (data.message || data.error)) || ('HTTP ' + res.status));
-          if (data && String(data.success) === 'false') break;
-        } catch (err) {
-          lastError = err;
-        }
-        if (attempt < 3) {
-          orderMessage.textContent = 'Связь прервалась, пробуем ещё раз…';
-          await new Promise(r => setTimeout(r, 700 * attempt));
-        }
-      }
-      throw lastError || new Error('unknown');
+      const res = await fetch(WEB3FORMS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok && !data.success) throw new Error(data.message || 'Ошибка отправки');
+      orderMessage.textContent = 'Спасибо! Заказ принят — свяжемся по указанному контакту.';
+      orderMessage.className = 'order-message ok';
+      orderBtn.textContent = 'Заказ отправлен';
+      contactInput.value = '';
     } catch (err) {
       console.error('Заказ не отправлен:', err && err.message);
       const subject = encodeURIComponent('Заказ с сайта: ' + selectedProduct.name + ', ' + total + ' ₽');
