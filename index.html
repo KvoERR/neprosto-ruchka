@@ -232,7 +232,7 @@
     <section class="panel-section">
       <h2>Корпус</h2>
       <div class="cards" id="cards">
-        <div class="card" data-id="just" data-name="JUST" data-base="250">
+        <div class="card selected" data-id="just" data-name="JUST" data-base="250">
           <span class="badge">Классика</span>
           <h3>JUST</h3>
           <p class="desc">Ручка и карандаш на разных концах корпуса</p>
@@ -364,6 +364,7 @@
   let currentTexture = null;
   let currentTextureUrl = null;
   let currentTextureFile = null;
+  let currentTextureBase64 = null;
 
   const cards = document.querySelectorAll('.card');
   const colorBtns = document.querySelectorAll('.color-btn');
@@ -387,6 +388,12 @@
   const initialColorBtn = document.querySelector('.color-btn.selected');
   if (initialColorBtn) {
     selectedColor = initialColorBtn.dataset.color;
+  }
+
+  // Инициализация корпуса из карточки, которая уже имеет class="selected"
+  const initialCard = document.querySelector('.card.selected');
+  if (initialCard) {
+    selectedProduct = { id: initialCard.dataset.id, name: initialCard.dataset.name, base: initialCard.dataset.base };
   }
 
   // ================= UI =================
@@ -467,6 +474,33 @@
     });
   });
 
+  // Сжимает картинку в небольшой base64 (JPEG), чтобы текст письма был компактным
+  function fileToBase64File(file, maxDim = 1000, quality = 0.8) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(reader.error);
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Не удалось прочитать изображение'));
+        img.onload = () => {
+          let { width, height } = img;
+          const scale = Math.min(1, maxDim / Math.max(width, height));
+          if (scale < 1) {
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   textureInput.addEventListener('change', (e) => {
     if (currentTextureUrl) {
       URL.revokeObjectURL(currentTextureUrl);
@@ -480,6 +514,7 @@
         textureName.textContent = '';
         currentTexture = null;
         currentTextureFile = null;
+        currentTextureBase64 = null;
         alert('Пожалуйста, выберите изображение.');
         if (currentModel) applyColorToModel(currentModel, selectedColor);
         return;
@@ -488,6 +523,11 @@
       textureName.textContent = file.name;
       currentTextureUrl = URL.createObjectURL(file);
       currentTextureFile = file;
+
+      fileToBase64File(file).then(
+        b64 => { currentTextureBase64 = b64; },
+        () => { currentTextureBase64 = null; }
+      );
 
       texLoader.load(
         currentTextureUrl,
@@ -511,6 +551,7 @@
           console.error('Ошибка загрузки текстуры');
           currentTexture = null;
           currentTextureFile = null;
+          currentTextureBase64 = null;
           textureName.textContent = '';
           if (currentModel) applyColorToModel(currentModel, selectedColor);
         }
@@ -519,6 +560,7 @@
       textureName.textContent = '';
       currentTexture = null;
       currentTextureFile = null;
+      currentTextureBase64 = null;
       if (currentModel) applyColorToModel(currentModel, selectedColor);
     }
   });
@@ -564,20 +606,19 @@
       'subject': 'Заказ с сайта: ' + selectedProduct.name + ', ' + total + ' ₽'
     };
 
+    if (currentTextureBase64) {
+      payload['Рисунок (base64)'] = currentTextureBase64;
+    }
+
     orderBtn.classList.add('disabled');
     orderMessage.textContent = 'Отправляем заказ…';
     orderMessage.classList.add('ok');
 
     try {
-      const body = new FormData();
-      Object.entries(payload).forEach(([k, v]) => body.append(k, v));
-      if (currentTextureFile) {
-        body.append('file', currentTextureFile, currentTextureFile.name);
-      }
-
       const res = await fetch(WEB3FORMS_URL, {
         method: 'POST',
-        body
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (res.ok && !data.success) throw new Error(data.message || 'Ошибка отправки');
@@ -593,7 +634,8 @@
         '\nЦвет: ' + selectedColor +
         '\nФункции: ' + funcs +
         '\nИтого: ' + total + ' ₽' +
-        '\nКонтакт: ' + contact
+        '\nКонтакт: ' + contact +
+        (currentTextureFile ? '\n\nВаш рисунок (' + currentTextureFile.name + ') не встроен — пришлите его отдельным сообщением.' : '')
       );
       orderMessage.innerHTML =
         'Не удалось отправить автоматически. ' +
