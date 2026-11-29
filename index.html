@@ -363,6 +363,7 @@
   let selectedFunctions = [];
   let currentTexture = null;
   let currentTextureUrl = null;
+  let currentTextureFile = null;
 
   const cards = document.querySelectorAll('.card');
   const colorBtns = document.querySelectorAll('.color-btn');
@@ -478,6 +479,7 @@
         e.target.value = '';
         textureName.textContent = '';
         currentTexture = null;
+        currentTextureFile = null;
         alert('Пожалуйста, выберите изображение.');
         if (currentModel) applyColorToModel(currentModel, selectedColor);
         return;
@@ -485,6 +487,7 @@
 
       textureName.textContent = file.name;
       currentTextureUrl = URL.createObjectURL(file);
+      currentTextureFile = file;
 
       texLoader.load(
         currentTextureUrl,
@@ -507,6 +510,7 @@
         () => {
           console.error('Ошибка загрузки текстуры');
           currentTexture = null;
+          currentTextureFile = null;
           textureName.textContent = '';
           if (currentModel) applyColorToModel(currentModel, selectedColor);
         }
@@ -514,6 +518,7 @@
     } else {
       textureName.textContent = '';
       currentTexture = null;
+      currentTextureFile = null;
       if (currentModel) applyColorToModel(currentModel, selectedColor);
     }
   });
@@ -564,10 +569,15 @@
     orderMessage.classList.add('ok');
 
     try {
+      const body = new FormData();
+      Object.entries(payload).forEach(([k, v]) => body.append(k, v));
+      if (currentTextureFile) {
+        body.append('file', currentTextureFile, currentTextureFile.name);
+      }
+
       const res = await fetch(WEB3FORMS_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(payload)
+        body
       });
       const data = await res.json();
       if (res.ok && !data.success) throw new Error(data.message || 'Ошибка отправки');
