@@ -615,17 +615,34 @@
     orderMessage.classList.add('ok');
 
     try {
-      const res = await fetch(WEB3FORMS_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (res.ok && !data.success) throw new Error(data.message || 'Ошибка отправки');
-      orderMessage.textContent = 'Спасибо! Заказ принят — свяжемся по указанному контакту.';
-      orderMessage.className = 'order-message ok';
-      orderBtn.textContent = 'Заказ отправлен';
-      contactInput.value = '';
+      let lastError = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const res = await fetch(WEB3FORMS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          let data = null;
+          try { data = await res.json(); } catch (_) { }
+          if (res.ok && data && data.success) {
+            orderMessage.textContent = 'Спасибо! Заказ принят — свяжемся по указанному контакту.';
+            orderMessage.className = 'order-message ok';
+            orderBtn.textContent = 'Заказ отправлен';
+            contactInput.value = '';
+            return;
+          }
+          lastError = new Error((data && data.message) || ('HTTP ' + res.status));
+          if (res.status >= 400 && res.status < 500) break;
+        } catch (err) {
+          lastError = err;
+        }
+        if (attempt < 3) {
+          orderMessage.textContent = 'Связь прервалась, пробуем ещё раз…';
+          await new Promise(r => setTimeout(r, 700 * attempt));
+        }
+      }
+      throw lastError || new Error('Не удалось отправить');
     } catch (err) {
       console.error('Заказ не отправлен:', err && err.message);
       const subject = encodeURIComponent('Заказ с сайта: ' + selectedProduct.name + ', ' + total + ' ₽');
