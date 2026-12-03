@@ -212,8 +212,31 @@
     .viewer { height: 420px; }
   }
   @media (max-width: 760px) {
-    .layout { grid-template-columns: 1fr; padding: 14px; }
-    .viewer { height: 320px; min-height: 280px; }
+    .layout { display: flex; flex-direction: column; gap: 16px; padding: 0 0 40px; align-items: stretch; }
+    .viewer-wrap {
+      order: -1;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      margin: 0;
+      padding: 0;
+      background: #fff;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, .07);
+    }
+    .viewer {
+      height: 34vh; min-height: 200px; max-height: 300px;
+      border: 0; border-bottom: 1px solid var(--border); border-radius: 0;
+    }
+    .panel-left { gap: 18px; }
+    .panel-section { padding: 0; }
+    .panel-section > h2 { padding: 0 14px; }
+    .panel-section > div { padding: 0 14px; }
+    .order-card {
+      padding: 18px 14px;
+      border-radius: 0;
+      border-left: 0;
+      border-right: 0;
+    }
   }
 </style>
 </head>
