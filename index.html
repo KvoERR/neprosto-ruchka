@@ -188,7 +188,6 @@
   .order-message .order-details { display: block; margin-top: 6px; font-weight: 400; font-size: 12px; color: var(--gray); }
   .order-message .tg-btn { display: block; width: fit-content; margin: 10px auto 4px; padding: 10px 18px; border-radius: 10px; background: #229ED9; color: #fff; font-weight: 600; font-size: 14px; text-decoration: none; }
   .order-message .tg-btn:hover { background: #1b87b8; }
-  .order-message .tg-hint:empty { display: none; }
 
 .contact-invite {
   font-size: 13px; color: var(--gray); margin-top: 14px; padding-top: 14px;
@@ -648,42 +647,29 @@
     orderMessage.classList.add('ok');
 
     try {
-      let lastError = null;
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 12000);
-          let res;
-          try {
-            res = await fetch(WEB3FORMS_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-              body: JSON.stringify(payload),
-              signal: controller.signal
-            });
-          } finally {
-            clearTimeout(timer);
-          }
-          let data = null;
-          try { data = await res.json(); } catch (_) { }
-          if (res.ok && data && data.success) {
-            orderMessage.textContent = 'Спасибо! Заказ принят — свяжемся по указанному контакту.';
-            orderMessage.className = 'order-message ok';
-            orderBtn.textContent = 'Заказ отправлен';
-            contactInput.value = '';
-            return;
-          }
-          lastError = new Error((data && data.message) || ('HTTP ' + res.status));
-          if (res.status >= 400 && res.status < 500) break;
-        } catch (err) {
-          lastError = err;
-        }
-        if (attempt < 3) {
-          orderMessage.textContent = 'Связь прервалась, пробуем ещё раз…';
-          await new Promise(r => setTimeout(r, 700 * attempt));
-        }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      let res;
+      try {
+        res = await fetch(WEB3FORMS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timer);
       }
-      throw lastError || new Error('Не удалось отправить');
+      let data = null;
+      try { data = await res.json(); } catch (_) { }
+      if (res.ok && data && data.success) {
+        orderMessage.textContent = 'Спасибо! Заказ принят — свяжемся по указанному контакту.';
+        orderMessage.className = 'order-message ok';
+        orderBtn.textContent = 'Заказ отправлен';
+        contactInput.value = '';
+        return;
+      }
+      throw new Error((data && data.message) || ('HTTP ' + res.status));
     } catch (err) {
       console.error('Заказ не отправлен:', err && err.message);
       const tgText =
@@ -697,20 +683,52 @@
         (funcs !== 'нет' ? ' · ' + funcs : '') + ' · ' + total + ' ₽' +
         (currentTextureFile ? ' · рисунок приложите к сообщению' : '');
       const tgHref = 'https://t.me/neprosto_ruchka?direct&text=' + encodeURIComponent(tgText);
+
+      let tgCopied = false;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(tgText);
+          tgCopied = true;
+        } catch (_) { }
+      }
+
+      let tgReachable = false;
+      try {
+        const probe = new AbortController();
+        const probeTimer = setTimeout(() => probe.abort(), 2500);
+        await fetch('https://t.me/', { mode: 'no-cors', signal: probe.signal });
+        clearTimeout(probeTimer);
+        tgReachable = true;
+      } catch (_) { }
+
+      let tgOpened = false;
+      if (tgReachable) {
+        try {
+          if (window.matchMedia('(max-width: 760px)').matches) {
+            window.location.href = tgHref;
+            tgOpened = true;
+          } else {
+            const win = window.open(tgHref, '_blank');
+            tgOpened = !!(win && !win.closed);
+          }
+        } catch (_) { }
+      }
+
       orderMessage.innerHTML =
-        'Не удалось отправить заказ автоматически. Отправьте его нам в Telegram — текст заказа уже готов.' +
-        '<a class="tg-btn" id="tgSend" href="' + tgHref + '" target="_blank" rel="noopener">Отправить в Telegram</a>' +
+        (tgOpened
+          ? 'Не получилось отправить заказ — открыли Telegram. Нажмите «Отправить» в чате.'
+          : (tgReachable
+            ? 'Не удалось отправить заказ. Отправьте его нам в Telegram — текст заказа уже готов.'
+            : 'Заказ не ушёл, а Telegram из этой сети не открывается. Напишите нам вручную — данные ниже.')) +
+        '<a class="tg-btn" id="tgSend" href="' + tgHref + '" target="_blank" rel="noopener">Открыть Telegram</a>' +
         '<span class="order-details">Ваш выбор: ' + details + '</span>' +
-        '<span class="order-details tg-hint"></span>';
+        (tgCopied ? '<span class="order-details">Текст скопирован — вставьте его в чат, если поле пустое.</span>' : '');
       orderMessage.className = 'order-message err';
       const tgLink = document.getElementById('tgSend');
       if (tgLink) {
         tgLink.addEventListener('click', () => {
           if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(tgText).then(() => {
-              const hint = orderMessage.querySelector('.tg-hint');
-              if (hint) hint.textContent = 'Текст скопирован — вставьте его в чат, если поле пустое.';
-            }).catch(() => { });
+            navigator.clipboard.writeText(tgText).catch(() => { });
           }
         });
       }
