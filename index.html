@@ -365,6 +365,8 @@
   let currentTextureUrl = null;
   let currentTextureFile = null;
   let currentTextureBase64 = null;
+  let currentTexturePortrait = false;
+  const PORTRAIT_ROTATION = Math.PI / 2;
 
   const cards = document.querySelectorAll('.card');
   const colorBtns = document.querySelectorAll('.color-btn');
@@ -515,6 +517,7 @@
         currentTexture = null;
         currentTextureFile = null;
         currentTextureBase64 = null;
+        currentTexturePortrait = false;
         alert('Пожалуйста, выберите изображение.');
         if (currentModel) applyColorToModel(currentModel, selectedColor);
         return;
@@ -542,6 +545,7 @@
           tex.needsUpdate = true;
 
           currentTexture = tex;
+          currentTexturePortrait = !!(tex.image && tex.image.height > tex.image.width);
           if (currentModel) {
             applyColorToModel(currentModel, selectedColor);
           }
@@ -552,6 +556,7 @@
           currentTexture = null;
           currentTextureFile = null;
           currentTextureBase64 = null;
+          currentTexturePortrait = false;
           textureName.textContent = '';
           if (currentModel) applyColorToModel(currentModel, selectedColor);
         }
@@ -561,6 +566,7 @@
       currentTexture = null;
       currentTextureFile = null;
       currentTextureBase64 = null;
+      currentTexturePortrait = false;
       if (currentModel) applyColorToModel(currentModel, selectedColor);
     }
   });
@@ -795,7 +801,7 @@
             // mat.map.repeat.set(1, 0.5);
             
             mat.map.offset.set(0, 0);
-            mat.map.rotation = 0;
+            mat.map.rotation = currentTexturePortrait ? PORTRAIT_ROTATION : 0;
             mat.map.center.set(0.5, 0.5);
             
             mat.map.needsUpdate = true;
