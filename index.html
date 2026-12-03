@@ -183,8 +183,9 @@
   .hint { font-size: 12px; color: var(--gray); margin-top: 10px; text-align: center; }
   .order-message { font-size: 13px; margin-top: 12px; min-height: 18px; text-align: center; }
   .order-message.ok { color: var(--green); font-weight: 600; }
-  .order-message.err { color: #d32f2f; font-weight: 600; }
+  .order-message.err { color: #d32f2f; }
   .order-message a { color: inherit; text-decoration: underline; }
+  .order-message .order-details { display: block; margin-top: 6px; font-weight: 400; font-size: 12px; color: var(--gray); }
 
 .contact-invite {
   font-size: 13px; color: var(--gray); margin-top: 14px; padding-top: 14px;
@@ -500,7 +501,7 @@
   });
 
   // Сжимает картинку в небольшой base64 (JPEG), чтобы текст письма был компактным
-  function fileToBase64File(file, maxDim = 1000, quality = 0.8) {
+  function fileToBase64File(file, maxDim = 800, quality = 0.7) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(reader.error);
@@ -647,11 +648,19 @@
       let lastError = null;
       for (let attempt = 1; attempt <= 3; attempt++) {
         try {
-          const res = await fetch(WEB3FORMS_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify(payload)
-          });
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 12000);
+          let res;
+          try {
+            res = await fetch(WEB3FORMS_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              body: JSON.stringify(payload),
+              signal: controller.signal
+            });
+          } finally {
+            clearTimeout(timer);
+          }
           let data = null;
           try { data = await res.json(); } catch (_) { }
           if (res.ok && data && data.success) {
@@ -683,10 +692,15 @@
         '\nКонтакт: ' + contact +
         (currentTextureFile ? '\n\nВаш рисунок (' + currentTextureFile.name + ') не встроен — пришлите его отдельным сообщением.' : '')
       );
+      const details = selectedProduct.name + ' · ' + selectedColor +
+        (funcs !== 'нет' ? ' · ' + funcs : '') + ' · ' + total + ' ₽' +
+        (currentTextureFile ? ' · рисунок приложите к сообщению' : '');
       orderMessage.innerHTML =
-        'Не удалось отправить автоматически. ' +
-        '<a href="mailto:kvkazak3@gmail.com?subject=' + subject + '&body=' + text + '">Отправить заказ письмом</a> ' +
-        'или напишите на kvkazak3@gmail.com';
+        'Не удалось отправить заказ. Напишите нам напрямую: ' +
+        '<a href="https://t.me/neprosto_ruchka?direct" target="_blank" rel="noopener">Telegram</a>, ' +
+        '<a href="mailto:kvkazak3@gmail.com?subject=' + subject + '&body=' + text + '">на почту</a> или ' +
+        '<a href="tel:+79824581006">позвоните</a>.<br>' +
+        '<span class="order-details">Ваш выбор: ' + details + '</span>';
       orderMessage.className = 'order-message err';
       orderBtn.textContent = 'Заказать';
       orderBtn.classList.remove('disabled');
