@@ -130,7 +130,7 @@
     background: radial-gradient(ellipse at 50% 30%, #ffffff 0%, #f4f4f4 70%, #ececec 100%);
     overflow: hidden;
   }
-  .viewer canvas { display: block; width: 100%; height: 100%; }
+  .viewer canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   .viewer .viewer-hint {
     position: absolute; bottom: 12px; left: 0; right: 0;
     font-size: 12px; color: var(--gray); text-align: center;
@@ -301,7 +301,7 @@
   <section class="viewer-wrap">
     <div class="viewer" id="viewer">
       <span class="viewer-label" id="viewerLabel">Выберите параметры</span>
-      <div class="viewer-hint">Вращайте мышью · колесо — зум</div>
+      <div class="viewer-hint">Хороша со всех сторон</div>
       <div class="loading" id="loadingOverlay" style="display:none;">Загрузка модели…</div>
     </div>
   </section>
@@ -978,6 +978,9 @@
     prevX = e.clientX;
     prevY = e.clientY;
     canvas.style.cursor = 'grabbing';
+    if (canvas.setPointerCapture) {
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
+    }
   });
 
   window.addEventListener('pointermove', e => {
@@ -991,9 +994,11 @@
     targetRotX = Math.max(-1.2, Math.min(1.2, targetRotX));
   });
 
-  window.addEventListener('pointerup', () => {
-    isDragging = false;
-    canvas.style.cursor = 'grab';
+  ['pointerup', 'pointercancel'].forEach(evt => {
+    window.addEventListener(evt, () => {
+      isDragging = false;
+      canvas.style.cursor = 'grab';
+    });
   });
 
   canvas.addEventListener('wheel', e => {
