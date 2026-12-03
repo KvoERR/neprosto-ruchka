@@ -186,6 +186,9 @@
   .order-message.err { color: #d32f2f; }
   .order-message a { color: inherit; text-decoration: underline; }
   .order-message .order-details { display: block; margin-top: 6px; font-weight: 400; font-size: 12px; color: var(--gray); }
+  .order-message .tg-btn { display: block; width: fit-content; margin: 10px auto 4px; padding: 10px 18px; border-radius: 10px; background: #229ED9; color: #fff; font-weight: 600; font-size: 14px; text-decoration: none; }
+  .order-message .tg-btn:hover { background: #1b87b8; }
+  .order-message .tg-hint:empty { display: none; }
 
 .contact-invite {
   font-size: 13px; color: var(--gray); margin-top: 14px; padding-top: 14px;
@@ -683,25 +686,34 @@
       throw lastError || new Error('Не удалось отправить');
     } catch (err) {
       console.error('Заказ не отправлен:', err && err.message);
-      const subject = encodeURIComponent('Заказ с сайта: ' + selectedProduct.name + ', ' + total + ' ₽');
-      const text = encodeURIComponent(
+      const tgText =
+        'Заказ с сайта\n' +
         'Корпус: ' + selectedProduct.name +
         '\nЦвет: ' + selectedColor +
         '\nФункции: ' + funcs +
         '\nИтого: ' + total + ' ₽' +
-        '\nКонтакт: ' + contact +
-        (currentTextureFile ? '\n\nВаш рисунок (' + currentTextureFile.name + ') не встроен — пришлите его отдельным сообщением.' : '')
-      );
+        (currentTextureFile ? '\n\nРисунок (' + currentTextureFile.name + ') пришлю отдельным сообщением.' : '');
       const details = selectedProduct.name + ' · ' + selectedColor +
         (funcs !== 'нет' ? ' · ' + funcs : '') + ' · ' + total + ' ₽' +
         (currentTextureFile ? ' · рисунок приложите к сообщению' : '');
+      const tgHref = 'https://t.me/neprosto_ruchka?direct&text=' + encodeURIComponent(tgText);
       orderMessage.innerHTML =
-        'Не удалось отправить заказ. Напишите нам напрямую: ' +
-        '<a href="https://t.me/neprosto_ruchka?direct" target="_blank" rel="noopener">Telegram</a>, ' +
-        '<a href="mailto:kvkazak3@gmail.com?subject=' + subject + '&body=' + text + '">на почту</a> или ' +
-        '<a href="tel:+79824581006">позвоните</a>.<br>' +
-        '<span class="order-details">Ваш выбор: ' + details + '</span>';
+        'Не удалось отправить заказ автоматически. Отправьте его нам в Telegram — текст заказа уже готов.' +
+        '<a class="tg-btn" id="tgSend" href="' + tgHref + '" target="_blank" rel="noopener">Отправить в Telegram</a>' +
+        '<span class="order-details">Ваш выбор: ' + details + '</span>' +
+        '<span class="order-details tg-hint"></span>';
       orderMessage.className = 'order-message err';
+      const tgLink = document.getElementById('tgSend');
+      if (tgLink) {
+        tgLink.addEventListener('click', () => {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(tgText).then(() => {
+              const hint = orderMessage.querySelector('.tg-hint');
+              if (hint) hint.textContent = 'Текст скопирован — вставьте его в чат, если поле пустое.';
+            }).catch(() => { });
+          }
+        });
+      }
       orderBtn.textContent = 'Заказать';
       orderBtn.classList.remove('disabled');
     }
