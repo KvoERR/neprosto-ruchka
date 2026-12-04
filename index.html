@@ -410,6 +410,7 @@
 
   const WEB3FORMS_KEY = '31c9b8c3-7ea9-490b-84f1-562bc0617166';
   const WEB3FORMS_URL = 'https://api.web3forms.com/submit';
+  const ORDER_ENDPOINT = '';
   orderForm.action = '#';
 
   // Инициализация цвета из кнопки, которая уже имеет class="selected"
@@ -649,27 +650,51 @@
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 12000);
-      let res;
+      let ok = false;
+      let reason = '';
       try {
-        res = await fetch(WEB3FORMS_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: controller.signal
-        });
+        if (ORDER_ENDPOINT) {
+          const res = await fetch(ORDER_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({
+              corp: selectedProduct.name,
+              color: selectedColor,
+              funcs: funcs,
+              total: total,
+              contact: contact,
+              image: currentTextureBase64,
+              hp: ''
+            }),
+            signal: controller.signal
+          });
+          let data = null;
+          try { data = await res.json(); } catch (_) { }
+          ok = res.ok && data && data.ok === true;
+          reason = (data && data.error) || ('HTTP ' + res.status);
+        } else {
+          const res = await fetch(WEB3FORMS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+          });
+          let data = null;
+          try { data = await res.json(); } catch (_) { }
+          ok = res.ok && data && data.success === true;
+          reason = (data && data.message) || ('HTTP ' + res.status);
+        }
       } finally {
         clearTimeout(timer);
       }
-      let data = null;
-      try { data = await res.json(); } catch (_) { }
-      if (res.ok && data && data.success) {
+      if (ok) {
         orderMessage.textContent = 'Спасибо! Заказ принят — свяжемся по указанному контакту.';
         orderMessage.className = 'order-message ok';
         orderBtn.textContent = 'Заказ отправлен';
         contactInput.value = '';
         return;
       }
-      throw new Error((data && data.message) || ('HTTP ' + res.status));
+      throw new Error(reason);
     } catch (err) {
       console.error('Заказ не отправлен:', err && err.message);
       const tgText =

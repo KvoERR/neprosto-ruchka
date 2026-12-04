@@ -1,0 +1,6 @@
+name = "neprosto-ruchka"
+main = "worker/order-worker.js"
+compatibility_date = "2026-12-01"
+
+[observability]
+enabled = true
